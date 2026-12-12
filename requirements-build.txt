@@ -1,0 +1,16 @@
+# Exact versions verified by the successful macOS 15 / Python 3.11.9 builds.
+# Keep direct and transitive build dependencies pinned together.
+setuptools==84.2.1
+wheel==0.48.0
+packaging==26.4
+
+py2app==0.28.10
+altgraph==0.17.5
+modulegraph==0.19.7
+macholib==1.16.4
+
+rumps==0.4.0
+pyobjc-core==13.1
+pyobjc-framework-Cocoa==13.1
+
+pypresence==4.6.2
