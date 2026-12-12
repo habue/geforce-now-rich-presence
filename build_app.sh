@@ -9,8 +9,7 @@ TARGET_ARCH="${GFN_BUILD_ARCH:-$PYTHON_ARCH}"
 BUILD_ENV="${GFN_BUILD_ENV:-.venv-build}"
 
 case "$TARGET_ARCH" in
-    x86_64|arm64)
-        ;;
+    x86_64|arm64) ;;
     *)
         echo "Unsupported target architecture: $TARGET_ARCH" >&2
         echo "Use x86_64 (Intel) or arm64 (Apple Silicon)." >&2
@@ -26,7 +25,6 @@ fi
 
 echo "Preparing isolated build environment for macOS/$TARGET_ARCH..."
 
-# Keep build tools out of the user's global Python installation.
 if [[ ! -x "$BUILD_ENV/bin/python" ]]; then
     "$PYTHON" -m venv "$BUILD_ENV"
 fi
@@ -40,15 +38,17 @@ if [[ "$BUILD_PYTHON_ARCH" != "$TARGET_ARCH" ]]; then
     exit 1
 fi
 
-# Bootstrap a known pip version, then install only the versions recorded in
-# requirements-build.txt. Disable PEP 517 isolation so rumps is built with the
-# pinned local setuptools/wheel rather than freshly resolved build dependencies.
-"$BUILD_PYTHON" -m pip install --disable-pip-version-check --upgrade "pip==26.3.1"
-"$BUILD_PYTHON" -m pip install --disable-pip-version-check --no-build-isolation -r requirements-build.txt
+# Bootstrap the pinned build backend first. rumps uses the legacy bdist_wheel
+# command while generating metadata, so wheel must exist before requirements
+# are resolved with PEP 517 build isolation disabled.
+"$BUILD_PYTHON" -m pip install --disable-pip-version-check "pip==26.3.1"
+"$BUILD_PYTHON" -m pip install --disable-pip-version-check \
+    "setuptools==84.2.1" "wheel==0.48.0" "packaging==26.4"
+"$BUILD_PYTHON" -m pip install --disable-pip-version-check \
+    --no-build-isolation -r requirements-build.txt
 "$BUILD_PYTHON" -m pip check
 
 rm -rf build dist
-
 GFN_BUILD_ARCH="$TARGET_ARCH" "$BUILD_PYTHON" setup.py py2app
 
 APP_PATH="dist/main.app"
