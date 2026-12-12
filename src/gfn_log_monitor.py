@@ -104,7 +104,9 @@ class GFNLogMonitor:
                 return self.current_game, self.is_playing
 
         try:
-            lines = self.file_handle.readlines()
+            # Iterate the log as a stream so replaying an existing log does not
+            # allocate a second copy of the entire file in memory.
+            lines = self.file_handle
         except (OSError, ValueError) as e:
             print(f"[Log Monitor]: Stream read error ({e}).")
             self.close()
