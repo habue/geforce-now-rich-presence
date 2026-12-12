@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 PYTHON="${PYTHON:-python3}"
 PYTHON_ARCH="$("$PYTHON" -c 'import platform; print(platform.machine().lower())')"
 TARGET_ARCH="${GFN_BUILD_ARCH:-$PYTHON_ARCH}"
+BUILD_ENV="${GFN_BUILD_ENV:-.venv-build}"
 
 case "$TARGET_ARCH" in
     x86_64|arm64)
@@ -23,16 +24,32 @@ if [[ "$TARGET_ARCH" != "$PYTHON_ARCH" ]]; then
     exit 1
 fi
 
-echo "Building GeForce NOW Rich Presence for macOS/$TARGET_ARCH..."
+echo "Preparing isolated build environment for macOS/$TARGET_ARCH..."
 
-# Install the app's runtime dependencies and the bundler into this Python
-# environment. pip selects wheels matching the active interpreter architecture.
-"$PYTHON" -m pip install --upgrade pip setuptools wheel
-"$PYTHON" -m pip install --upgrade py2app rumps pypresence
+# Keep build tools out of the user's global Python installation.
+if [[ ! -x "$BUILD_ENV/bin/python" ]]; then
+    "$PYTHON" -m venv "$BUILD_ENV"
+fi
+
+BUILD_PYTHON="$BUILD_ENV/bin/python"
+BUILD_PYTHON_ARCH="$("$BUILD_PYTHON" -c 'import platform; print(platform.machine().lower())')"
+
+if [[ "$BUILD_PYTHON_ARCH" != "$TARGET_ARCH" ]]; then
+    echo "The existing build environment is $BUILD_PYTHON_ARCH, expected $TARGET_ARCH." >&2
+    echo "Remove $BUILD_ENV and run the build again." >&2
+    exit 1
+fi
+
+# Bootstrap a known pip version, then install only the versions recorded in
+# requirements-build.txt. Disable PEP 517 isolation so rumps is built with the
+# pinned local setuptools/wheel rather than freshly resolved build dependencies.
+"$BUILD_PYTHON" -m pip install --disable-pip-version-check --upgrade "pip==26.3.1"
+"$BUILD_PYTHON" -m pip install --disable-pip-version-check --no-build-isolation -r requirements-build.txt
+"$BUILD_PYTHON" -m pip check
 
 rm -rf build dist
 
-GFN_BUILD_ARCH="$TARGET_ARCH" "$PYTHON" setup.py py2app
+GFN_BUILD_ARCH="$TARGET_ARCH" "$BUILD_PYTHON" setup.py py2app
 
 APP_PATH="dist/main.app"
 if [[ ! -d "$APP_PATH" ]]; then
