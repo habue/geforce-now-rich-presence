@@ -46,6 +46,9 @@ jobs:
           PYTHON: python3
         run: bash ./build_app.sh
 
+      - name: Run unit tests
+        run: .venv-build/bin/python -m unittest discover -s tests -v
+
       - name: Package app
         env:
           TARGET_ARCH: ${{ matrix.arch }}
