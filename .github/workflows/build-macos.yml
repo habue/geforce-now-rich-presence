@@ -1,0 +1,59 @@
+name: Build macOS app
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.arch }} app
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x86_64
+          - runner: macos-15
+            arch: arm64
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Verify runner architecture
+        run: |
+          echo "Runner: $(uname -m)"
+          echo "Python: $(python3 -c 'import platform; print(platform.machine())')"
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          test "$(python3 -c 'import platform; print(platform.machine())')" = "${{ matrix.arch }}"
+
+      - name: Build app
+        env:
+          GFN_BUILD_ARCH: ${{ matrix.arch }}
+          PYTHON: python3
+        run: bash ./build_app.sh
+
+      - name: Package app
+        env:
+          TARGET_ARCH: ${{ matrix.arch }}
+        run: |
+          mkdir -p dist
+          ditto -c -k --sequesterRsrc --keepParent \
+            dist/main.app "dist/GeForceNowPresence-macos-${TARGET_ARCH}.zip"
+
+      - name: Upload app
+        uses: actions/upload-artifact@v4
+        with:
+          name: GeForceNowPresence-macos-${{ matrix.arch }}
+          path: dist/GeForceNowPresence-macos-${{ matrix.arch }}.zip
+          if-no-files-found: error
+          retention-days: 30
