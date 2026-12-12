@@ -4,7 +4,7 @@
 
 This project is a macOS menu-bar application for publishing the currently active GeForce NOW game as Discord Rich Presence.
 
-The runtime source was reviewed together with the Intel application bundle built from this branch. The review focused on network requests, local file access, subprocess execution, credentials, and bundled Python dependencies.
+The runtime source and the Intel application bundle were reviewed, including the game-detection changes imported from upstream PR #4. The review focused on network requests, local file access, subprocess execution, credentials, and bundled Python dependencies.
 
 ### Runtime network destinations
 
@@ -12,9 +12,11 @@ The application source contains one explicit outbound HTTP destination:
 
 - `https://discord.com/api/v8/applications/detectable`
 
-It is used to retrieve Discord's public detectable-application catalogue and update the local game-name-to-application-ID mapping. The request is a GET with a User-Agent header; the application does not attach a Discord user token, cookies, credentials, or the detected game name to this request. As with any HTTP request, Discord can observe the network source IP and User-Agent.
+It is used to retrieve Discord's public detectable-application catalogue and update the local game-name-to-application-ID mapping. The request is a GET with a User-Agent header; the application does not attach a Discord user token, cookies, credentials, or the detected game name to this request. The request now has a finite timeout. As with any HTTP request, Discord can observe the network source IP and User-Agent.
 
 The app also connects to Discord's local IPC socket (`discord-ipc-*`) through a Unix domain socket. It sends the public application Client ID and Rich Presence activity fields (process ID, current game name, and timestamp). This is the intended Discord Rich Presence operation; Discord handles any subsequent synchronization and visibility according to the user's Discord settings.
+
+The imported upstream PR #4 changes only log parsing and presence text. It adds no network destinations, token handling, credential access, or new subprocesses.
 
 No other application-level external host was found in the reviewed Python source or game catalogue.
 
@@ -23,6 +25,7 @@ No other application-level external host was found in the reviewed Python source
 The application:
 - Reads GeForce NOW's `~/Library/Application Support/NVIDIA/GeForceNOW/console.log`.
 - Reads and may update `games_config_merged.json`, a JSON mapping of game names and public Discord application IDs.
+- Reads existing entries in the NVIDIA log at startup to detect a game session that was started before this app launched.
 - Writes diagnostic output to `~/Library/Logs/GFN_Presence/gfn_presence_debug.log` and rotates one backup file (5 MB per file).
 - Checks for two process names using fixed `pgrep -x` arguments: `GeForceNOW` and `GeForceNOWStreamer`.
 
@@ -34,7 +37,7 @@ The bundled `pypresence` library is a general-purpose Discord RPC library and in
 
 ### Build supply chain
 
-- Python build dependencies are pinned in `requirements-build.txt` to the exact versions used by the successful macOS CI build.
+- Python build dependencies are pinned in `requirements-build.txt`.
 - GitHub Actions are pinned to full commit SHAs.
 - Workflow token permissions are read-only (`contents: read`), and checkout does not persist credentials in the worktree.
 - Local builds use a dedicated `.venv-build` environment rather than modifying the system Python environment.
